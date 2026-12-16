@@ -194,3 +194,18 @@ test_that("solver time limits are validated and preserve solved results", {
     expect_error(graph_breakdown_budget(y, z, graph, 1:4, solver_timeout = bad), "timeout")
   }
 })
+
+test_that("changing outcome units or origin preserves the exact tail", {
+  z <- rep(1:0, each = 4)
+  y <- c(0:6, 8)
+  # Only the lowest four and highest four attain this absolute contrast.
+  expected <- 2 / choose(8, 4)
+  for (x in list(y, y * 1e-14, -y * 1e-14, y + 2^51, y + 2^52)) {
+    fit <- graph_information_test(x, z, diag(8) == 1)
+    expect_equal(sharp_null_p(x, z), expected)
+    expect_equal(fit$p_min, expected)
+    expect_equal(fit$p_max, expected)
+  }
+  expect_equal(contrast(y + 2^52, z), -4.25)
+  expect_equal(sharp_null_p(rep(1, 8), z), 1)
+})

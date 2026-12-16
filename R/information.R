@@ -127,7 +127,9 @@ graph_information_test <- function(outcomes, z, graph, trusted = NULL,
     null_method <- "hypergeometric"
   } else {
     support <- assignments(n, m, assignment_limit)
-    stats <- abs(as.vector(support %*% normalized) * (1 / m + 1 / (n - m)))
+    # Subtracting a rounded mean can leave a nonzero total at large offsets.
+    treated <- as.vector(support %*% normalized)
+    stats <- abs(treated / m - (sum(normalized) - treated) / (n - m))
     p_max <- mean(stats >= statistic - tolerance)
     p_min <- mean(stats >= maximum - tolerance)
     null_method <- "enumerated complete randomization"

@@ -9,6 +9,8 @@ check_assignment <- function(z, min_arm = 1L) {
 contrast <- function(y, z) {
   check_assignment(z)
   if (length(y) != length(z) || any(!is.finite(y))) stop("Invalid outcomes")
+  # Shift toward zero without expanding the range of mixed-sign outcomes.
+  y <- y - max(min(y), min(0, max(y)))
   mean(y[z == 1]) - mean(y[z == 0])
 }
 contrast_weights <- function(z) {

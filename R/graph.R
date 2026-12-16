@@ -120,5 +120,5 @@ sharp_null_p <- function(y, z, assignment_support = assignments(length(z), sum(z
   }
   observed <- abs(contrast(y, z))
   stats <- apply(assignment_support, 1, function(a) abs(contrast(y, a)))
-  mean(stats >= observed - 1e-12)
+  mean(stats >= observed - 1e-12 * observed)
 }
