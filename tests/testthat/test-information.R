@@ -209,3 +209,22 @@ test_that("changing outcome units or origin preserves the exact tail", {
   expect_equal(contrast(y + 2^52, z), -4.25)
   expect_equal(sharp_null_p(rep(1, 8), z), 1)
 })
+
+test_that("decimal zero ties survive changes of units", {
+  support <- assignments(8, 4)
+  tied <- which(support %*% (1:8) == 18)
+  for (i in tied) {
+    z <- support[i, ]
+    expect_equal(sharp_null_p((1:8) / 10, z, support), 1)
+  }
+})
+
+test_that("solver feasibility tolerance does not turn distinct contrasts into ties", {
+  # Only the largest four and smallest four achieve the extreme contrast.
+  y <- c(-3, -2, -1, 0, 1e-10, 1, 2, 3)
+  z <- rep(1:0, each = 4)
+  fit <- graph_information_test(y, z, diag(8) == 1)
+  expect_equal(fit$p_min, 2 / 70)
+  expect_equal(fit$p_max, 2 / 70)
+  expect_equal(sharp_null_p(y, z), 2 / 70)
+})

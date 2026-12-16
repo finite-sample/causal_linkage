@@ -122,16 +122,16 @@ graph_information_test <- function(outcomes, z, graph, trusted = NULL,
     k <- seq.int(max(0, m - (n - total)), min(m, total))
     stats <- abs(k / m - (total - k) / (n - m)) * diff(range(normalized))
     probabilities <- dhyper(k, total, n - total, m)
-    p_max <- sum(probabilities[stats >= statistic - tolerance])
-    p_min <- sum(probabilities[stats >= maximum - tolerance])
+    p_max <- sum(probabilities[in_absolute_tail(stats, statistic, normalized)])
+    p_min <- sum(probabilities[in_absolute_tail(stats, maximum, normalized)])
     null_method <- "hypergeometric"
   } else {
     support <- assignments(n, m, assignment_limit)
     # Subtracting a rounded mean can leave a nonzero total at large offsets.
     treated <- as.vector(support %*% normalized)
     stats <- abs(treated / m - (sum(normalized) - treated) / (n - m))
-    p_max <- mean(stats >= statistic - tolerance)
-    p_min <- mean(stats >= maximum - tolerance)
+    p_max <- mean(in_absolute_tail(stats, statistic, normalized))
+    p_min <- mean(in_absolute_tail(stats, maximum, normalized))
     null_method <- "enumerated complete randomization"
   }
   list(
