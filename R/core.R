@@ -9,6 +9,9 @@ check_assignment <- function(z, min_arm = 1L) {
 contrast <- function(y, z) {
   check_assignment(z)
   if (length(y) != length(z) || any(!is.finite(y))) stop("Invalid outcomes")
+  # Shift toward zero without expanding the range of mixed-sign outcomes.
+  baseline <- if (min(y) > 0) min(y) else if (max(y) < 0) max(y) else 0
+  y <- y - baseline
   mean(y[z == 1]) - mean(y[z == 0])
 }
 contrast_weights <- function(z) {
@@ -23,4 +26,11 @@ assignments <- function(n, m, limit = 100000L) {
   out <- matrix(0, nrow = ncol(a), ncol = n)
   for (i in seq_len(ncol(a))) out[i, a[, i]] <- 1
   out
+}
+
+# Tail comparisons depend on outcome units, independently of solver feasibility.
+in_absolute_tail <- function(stats, observed, y) {
+  spread <- max(abs(y - mean(y)))
+  roundoff <- 100 * .Machine$double.eps * spread
+  stats >= observed - max(1e-12 * observed, roundoff)
 }
