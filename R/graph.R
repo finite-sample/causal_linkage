@@ -7,6 +7,14 @@ check_solver_timeout <- function(solver_timeout) {
   invisible(TRUE)
 }
 
+check_linkage_budget <- function(budget, n) {
+  if (!is.numeric(budget) || length(budget) != 1 || !is.finite(budget) ||
+        budget < 0 || budget > n || budget != floor(budget)) {
+    stop("Budgets must be integer counts between zero and population size")
+  }
+  invisible(TRUE)
+}
+
 validate_graph <- function(graph, n_donor) {
   if (!is.matrix(graph) || !is.logical(graph) || anyNA(graph) ||
         ncol(graph) != n_donor || nrow(graph) < 1) {
@@ -23,12 +31,13 @@ linkage_bounds <- function(weights, outcomes, graph, support = NULL,
   validate_graph(graph, length(outcomes))
   n <- nrow(graph)
   b <- ncol(graph)
+  check_linkage_budget(off_graph_budget, n)
+  check_linkage_budget(trusted_error_budget, n)
   if (length(weights) != n || any(!is.finite(c(weights, outcomes))) ||
         length(outside) != n || !is.logical(outside) || anyNA(outside) ||
-        length(cardinality) != 2 || any(!is.finite(cardinality)) ||
-        any(cardinality != as.integer(cardinality)) || cardinality[1] < 0 ||
-        cardinality[2] > n || cardinality[1] > cardinality[2] ||
-        off_graph_budget < 0 || trusted_error_budget < 0) {
+        !is.numeric(cardinality) || length(cardinality) != 2 || any(!is.finite(cardinality)) ||
+        any(cardinality != floor(cardinality)) || cardinality[1] < 0 ||
+        cardinality[2] > n || cardinality[1] > cardinality[2]) {
     stop("Invalid constraints")
   }
   if (any(outside) && (length(support) != 2 || any(!is.finite(support)) ||
@@ -36,6 +45,7 @@ linkage_bounds <- function(weights, outcomes, graph, support = NULL,
     stop("Outside options need finite support")
   }
   if (!is.null(trusted) && (length(trusted) != n ||
+                              (!is.numeric(trusted) && !all(is.na(trusted))) ||
                               any(!is.na(trusted) & (!trusted %in% 0:b)))) {
     stop("Invalid trusted links")
   }

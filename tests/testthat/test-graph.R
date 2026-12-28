@@ -53,3 +53,42 @@ test_that("unsupported assignment supports fail explicitly", {
   a <- assignments(4, 2)
   expect_error(sharp_null_p(1:4, a[1, ], rbind(a, a[1, ])), "Invalid assignment support")
 })
+
+test_that("bounds reject malformed counts and logical donor indices", {
+  graph <- matrix(TRUE, 2, 2)
+  bounds <- function(...) linkage_bounds(c(1, -1), c(0, 10), graph, ...)
+  for (k in list(.5, -1, 3, NA, Inf, c(1, 2), TRUE, "1")) {
+    expect_error(bounds(off_graph_budget = k), "integer counts")
+    expect_error(bounds(trusted = 1:2, trusted_error_budget = k), "integer counts")
+  }
+  expect_error(bounds(cardinality = c(0, 1e20)), "Invalid constraints")
+  expect_error(bounds(trusted = c(TRUE, NA)), "Invalid trusted")
+  expect_equal(bounds(trusted = c(NA, NA)), bounds())
+  expect_error(sharp_null_p(1:3, c(1, 0)), "Invalid outcomes")
+})
+
+test_that("partial linkage witnesses meet both budgets and attain signed bounds", {
+  g <- diag(3) == 1
+  y <- c(0, 2, 7)
+  w <- c(-2, 1, 3)
+  trusted <- c(1, NA, 0)
+  fit <- linkage_bounds(w, y, g, c(-1, 8), c(TRUE, FALSE, TRUE), c(1, 2),
+                        off_graph_budget = 1, trusted = trusted, trusted_error_budget = 1)
+  maps <- as.matrix(expand.grid(0:3, 1:3, 0:3))
+  valid <- function(p) {
+    matched <- p > 0
+    matched[2] && sum(matched) <= 2 && !anyDuplicated(p[matched]) &&
+      sum(p[matched] != which(matched)) <= 1 && sum(p != trusted, na.rm = TRUE) <= 1
+  }
+  maps <- maps[apply(maps, 1, valid), , drop = FALSE]
+  values <- function(p) {
+    v <- w * c(NA, y)[1 + p]
+    outside <- w[p == 0]
+    sum(v, na.rm = TRUE) + c(sum(pmin(-outside, 8 * outside)), sum(pmax(-outside, 8 * outside)))
+  }
+  endpoints <- apply(maps, 1, values)
+  expect_true(valid(fit$lower_map) && valid(fit$upper_map))
+  expect_equal(c(fit$lower, fit$upper), range(endpoints))
+  expect_equal(values(fit$lower_map)[1], fit$lower)
+  expect_equal(values(fit$upper_map)[2], fit$upper)
+})

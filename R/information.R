@@ -7,13 +7,9 @@ bijection_problem <- function(outcomes, z, graph, trusted = NULL,
   if (nrow(graph) != n || length(outcomes) != n || any(!is.finite(outcomes))) {
     stop("Requires equally sized anchor and donor populations with finite outcomes")
   }
-  budgets <- c(trusted_error_budget, off_graph_budget)
-  if (length(trusted_error_budget) != 1 || length(off_graph_budget) != 1 ||
-        anyNA(budgets) || any(!is.finite(budgets)) ||
-        any(budgets < 0 | budgets > n | budgets != floor(budgets))) {
-    stop("Budgets must be integer counts between zero and population size")
-  }
-  if (!is.null(trusted) && (length(trusted) != n || anyNA(trusted) ||
+  check_linkage_budget(off_graph_budget, n)
+  check_linkage_budget(trusted_error_budget, n)
+  if (!is.null(trusted) && (!is.numeric(trusted) || length(trusted) != n || anyNA(trusted) ||
                               !identical(sort(as.numeric(trusted)), as.numeric(seq_len(n))))) {
     stop("Trusted linkage must be a complete permutation")
   }
