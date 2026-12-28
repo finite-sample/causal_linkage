@@ -119,6 +119,14 @@ sharp_null_p <- function(y, z, assignment_support = assignments(length(z), sum(z
     stop("Invalid assignment support")
   }
   observed <- abs(contrast(y, z))
+  ticks <- contrast_ticks(y)
+  if (!is.null(ticks)) {
+    n <- length(y)
+    m <- sum(z)
+    scores <- (n * assignment_support - m) %*% ticks$values
+    threshold <- sum((n * z - m) * ticks$values)
+    return(mean(abs(scores) >= abs(threshold)))
+  }
   stats <- apply(assignment_support, 1, function(a) abs(contrast(y, a)))
   mean(in_absolute_tail(stats, observed, y))
 }

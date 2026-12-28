@@ -34,3 +34,15 @@ in_absolute_tail <- function(stats, observed, y) {
   roundoff <- 100 * .Machine$double.eps * spread
   stats >= observed - max(1e-12 * observed, roundoff)
 }
+
+# A common decimal grid is usable only if every value round-trips and even
+# the sum of absolute numerator terms fits the exact integer range of doubles.
+contrast_ticks <- function(y) {
+  n <- length(y)
+  for (scale in 10^(0:15)) {
+    ticks <- round(y * scale)
+    if (max(abs(ticks)) > 2^53 / n^2) break
+    if (all(ticks / scale == y)) return(list(values = ticks, scale = scale))
+  }
+  NULL
+}

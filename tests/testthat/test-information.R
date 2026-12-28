@@ -228,3 +228,43 @@ test_that("solver feasibility tolerance does not turn distinct contrasts into ti
   expect_equal(fit$p_max, 2 / 70)
   expect_equal(sharp_null_p(y, z), 2 / 70)
 })
+
+test_that("one tick separates both tails and their attaining linkages", {
+  z <- rep(0:1, each = 4)
+  y <- c(0, 0, 0, 1, 1, 2, 2, 2) * 1e13
+  y[5] <- y[5] + 1
+  fixed <- diag(8) == 1
+  swap <- fixed
+  swap[4:5, 4:5] <- TRUE
+  for (x in list(y, y / 1e13)) {
+    # Only the largest four and their complement attain the maximum.
+    expect_equal(sharp_null_p(x, z), 2 / 70)
+    expect_equal(graph_information_test(x, z, fixed)$p_max, 2 / 70)
+    expect_equal(graph_breakdown_budget(x, z, swap, 1:8)$budget, 2)
+    for (donors in list(x, x[c(1:3, 5, 4, 6:8)])) {
+      fit <- graph_information_test(donors, z, swap)
+      expect_equal(c(fit$p_min, fit$p_max), c(2, 4) / 70)
+      expect_equal(donors[fit$most_favorable_map], x, tolerance = 0)
+      expect_equal(donors[fit$least_favorable_map], x[c(1:3, 5, 4, 6:8)], tolerance = 0)
+    }
+  }
+})
+
+test_that("near-tie feasibility respects both budgets and unequal arm sizes", {
+  y <- c(0, 1e12, 1e12 + 1, 2e12, 3e12)
+  z <- c(0, 0, 1, 0, 1)
+  g <- diag(5) == 1
+  pairs <- combn(5, 2)
+  expected <- apply(pairs, 2, function(i) 5 * sum(y[i]) - 2 * sum(y))
+  changes <- apply(pairs, 2, function(i) 2 * sum(z[i] == 0))
+  for (off in 1:2) {
+    for (k in 1:2) {
+      fit <- graph_information_test(y, z, g, 1:5, k, off)
+      scores <- expected[changes <= min(k, off)]
+      expect_equal(c(fit$lower, fit$upper), range(scores) / 6, tolerance = 0)
+      expect_equal(fit$p_max, mean(abs(expected) >= min(abs(scores))))
+      expect_equal(fit$p_min, mean(abs(expected) >= max(abs(scores))))
+    }
+  }
+  expect_null(contrast_ticks(c(0, 1, 2^53)))
+})

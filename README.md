@@ -38,6 +38,18 @@ graph_breakdown_budget(y, z, graph, accepted, alpha = .05)
 `graph_breakdown_budget()` returns the first identity budget at which the robust test
 fails to reject, with a linkage that attains it.
 
+### Numerical precision
+
+For closely spaced nonbinary contrasts, use integer measurement units when possible.
+The code tries decimal scales from 1 through 10^15 and uses the first for which
+the rounded integers recover every input on division and their largest absolute
+value times the squared sample size is at most 2^53. On this grid, the code checks
+the gaps between distinct contrasts, including their negatives. When a gap is at
+most 10^-7 times the largest absolute centered outcome, it compares integer
+numerators and checks which sets of treated donors admit a linkage. This can require many
+solver calls, each subject to the specified timeout. Outside this grid, floating-point
+tolerances in optimization and tail comparisons can still merge very close contrasts.
+
 ## Reproduce
 
 Requires R, the packages in `renv.lock` (`renv::restore()`), and LaTeX.
