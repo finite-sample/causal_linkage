@@ -7,13 +7,9 @@ bijection_problem <- function(outcomes, z, graph, trusted = NULL,
   if (nrow(graph) != n || length(outcomes) != n || any(!is.finite(outcomes))) {
     stop("Requires equally sized anchor and donor populations with finite outcomes")
   }
-  budgets <- c(trusted_error_budget, off_graph_budget)
-  if (length(trusted_error_budget) != 1 || length(off_graph_budget) != 1 ||
-        anyNA(budgets) || any(!is.finite(budgets)) ||
-        any(budgets < 0 | budgets > n | budgets != floor(budgets))) {
-    stop("Budgets must be integer counts between zero and population size")
-  }
-  if (!is.null(trusted) && (length(trusted) != n || anyNA(trusted) ||
+  check_linkage_budget(off_graph_budget, n)
+  check_linkage_budget(trusted_error_budget, n)
+  if (!is.null(trusted) && (!is.numeric(trusted) || length(trusted) != n || anyNA(trusted) ||
                               !identical(sort(as.numeric(trusted)), as.numeric(seq_len(n))))) {
     stop("Trusted linkage must be a complete permutation")
   }
@@ -43,6 +39,42 @@ bijection_problem <- function(outcomes, z, graph, trusted = NULL,
   )
 }
 
+# If distinct contrasts are within solver precision, optimize over donor
+# treatment sets instead. Each feasibility check uses only integer coefficients.
+tick_endpoints <- function(problem, z, support, scores, denominator, timeout) {
+  edges <- problem$edges
+  first_feasible <- function(objective) {
+    for (i in order(objective)) {
+      allowed <- z[edges[, 1]] == support[i, edges[, 2]]
+      if (length(unique(edges[allowed, 2])) < length(z)) next
+      fit <- lpSolve::lp(
+        "min", as.numeric(!allowed), problem$a, problem$dirs, problem$rhs,
+        all.bin = TRUE, timeout = as.integer(timeout)
+      )
+      if (fit$status != 0L) stop("No feasible optimum; lpSolve status ", fit$status)
+      chosen <- edges[fit$solution > .5, , drop = FALSE]
+      if (fit$objval > .5) next
+      map <- chosen[order(chosen[, 1]), 2]
+      if (length(map) != length(z) || anyDuplicated(map) || !all(z == support[i, map])) {
+        stop("Solver returned an invalid witness")
+      }
+      return(list(score = scores[i], map = unname(map)))
+    }
+    stop("No feasible linkage")
+  }
+  lo <- first_feasible(scores)
+  hi <- first_feasible(-scores)
+  far <- if (abs(lo$score) >= abs(hi$score)) lo else hi
+  near <- first_feasible(abs(scores))
+  list(
+    lower = lo$score / denominator, upper = hi$score / denominator,
+    lower_map = lo$map, upper_map = hi$map,
+    maximum_absolute_contrast = abs(far$score) / denominator, most_favorable_map = far$map,
+    minimum_absolute_contrast = abs(near$score) / denominator, least_favorable_map = near$map,
+    p_min = mean(abs(scores) >= abs(far$score)), p_max = mean(abs(scores) >= abs(near$score))
+  )
+}
+
 # Complete randomization gives the same sharp-null law for every full permutation.
 # Binary outcomes use its hypergeometric form; other outcomes enumerate assignments.
 graph_information_test <- function(outcomes, z, graph, trusted = NULL,
@@ -65,7 +97,25 @@ graph_information_test <- function(outcomes, z, graph, trusted = NULL,
     normalized, z, graph, trusted, trusted_error_budget, off_graph_budget
   )
   v <- nrow(problem$edges)
-  two_valued <- length(unique(normalized)) <= 2L
+  two_valued <- length(unique(outcomes)) <= 2L
+  if (!two_valued) {
+    n <- length(z)
+    m <- sum(z)
+    support <- assignments(n, m, assignment_limit)
+    ticks <- contrast_ticks(outcomes)
+    if (!is.null(ticks)) {
+      scores <- as.vector((n * support - m) %*% ticks$values)
+      denominator <- m * (n - m) * ticks$scale
+      gaps <- diff(sort(unique(c(scores, -scores))))
+      if (any(gaps <= 1e-7 * outcome_scale * denominator)) {
+        result <- tick_endpoints(problem, z, support, scores, denominator, solver_timeout)
+        result$p_value <- min(1, result$p_max + delta)
+        result$delta <- delta
+        result$null_method <- "enumerated complete randomization"
+        return(result)
+      }
+    }
+  }
   objective_conversion <- 1
   objective_lower <- 0
   if (two_valued) {
@@ -126,7 +176,6 @@ graph_information_test <- function(outcomes, z, graph, trusted = NULL,
     p_min <- sum(probabilities[in_absolute_tail(stats, maximum, normalized)])
     null_method <- "hypergeometric"
   } else {
-    support <- assignments(n, m, assignment_limit)
     # Subtracting a rounded mean can leave a nonzero total at large offsets.
     treated <- as.vector(support %*% normalized)
     stats <- abs(treated / m - (sum(normalized) - treated) / (n - m))
